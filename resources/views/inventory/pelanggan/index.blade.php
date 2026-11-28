@@ -69,12 +69,10 @@
                                             class="btn btn-info btn-sm w-100 mb-1">HOMECARE</a>
                                         @if ($isPemilik)
                                             <form action="{{ route('inventory.pelanggan.destroy', $row->id_pelanggan) }}"
-                                                method="POST" id="delete-form-{{ $row->id_pelanggan }}">
+                                                method="POST" onsubmit="return confirm('Hapus pelanggan {{ $row->nm_pelanggan }}? Data yang dihapus tidak dapat dikembalikan.')">
                                                 @csrf
                                                 @method('DELETE')
-                                                <button type="button"
-                                                    onclick="confirmDelete('delete-form-{{ $row->id_pelanggan }}', '{{ $row->nm_pelanggan }}')"
-                                                    class="btn btn-danger btn-sm w-100">HAPUS</button>
+                                                <button type="submit" class="btn btn-danger btn-sm w-100">HAPUS</button>
                                             </form>
                                         @endif
                                     </div>

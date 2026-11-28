@@ -123,15 +123,23 @@ class InventoryBarangController extends Controller
                     return '';
                 }
 
+                // Hapus pakai <form><button type="submit"> + onsubmit="confirm(...)" native
+                // (bukan type="button" + onclick="confirmDelete(...)" via SweetAlert) --
+                // mengikuti pola yang sudah terbukti bekerja di InventoryTrkasirController/
+                // InventoryOrdersController, dipakai lagi di sini setelah laporan "Hapus di
+                // Data Barang tidak berfungsi" (popup SweetAlert muncul & dikonfirmasi, tapi
+                // form tidak pernah ter-submit).
+                $onsubmit = 'return confirm(\'Hapus barang ' . e($row->nm_barang) . '? Data yang dihapus tidak dapat dikembalikan.\')';
+
                 return '<div class="dropdown">
                     <button class="btn btn-secondary btn-sm dropdown-toggle" type="button" data-bs-toggle="dropdown">Aksi</button>
                     <div class="dropdown-menu p-2 shadow" style="min-width:160px;">
                         <a href="' . route('inventory.barang.edit', $row->id_barang) . '" class="btn btn-warning btn-sm w-100 mb-1">Edit</a>
                         <a href="' . route('inventory.barang.show', $row->id_barang) . '" class="btn btn-info btn-sm w-100 mb-1">Detail</a>
                         <a href="' . route('inventory.barang.print-barcode', $row->id_barang) . '" target="_blank" class="btn btn-primary btn-sm w-100 mb-1">Print Barcode</a>
-                        <form action="' . route('inventory.barang.destroy', $row->id_barang) . '" method="POST" id="delete-form-barang-' . $row->id_barang . '">
+                        <form action="' . route('inventory.barang.destroy', $row->id_barang) . '" method="POST" onsubmit="' . $onsubmit . '">
                             ' . csrf_field() . method_field('DELETE') . '
-                            <button type="button" onclick="confirmDelete(\'delete-form-barang-' . $row->id_barang . '\', \'' . e($row->nm_barang) . '\')" class="btn btn-danger btn-sm w-100">Hapus</button>
+                            <button type="submit" class="btn btn-danger btn-sm w-100">Hapus</button>
                         </form>
                     </div>
                 </div>';

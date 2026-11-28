@@ -75,9 +75,12 @@ class InventoryPenjualansebelumController extends Controller
                     <a href="' . route('inventory.penjualansebelum.invoice', $row->id_trkasir) . '" target="_blank" class="btn btn-primary btn-sm w-100 mb-1">Invoice</a>';
 
                 if ($isPemilik) {
-                    $html .= '<form action="' . route('inventory.penjualansebelum.destroy', $row->id_trkasir) . '" method="POST" id="delete-penjualansebelum-' . $row->id_trkasir . '">
+                    // onsubmit="confirm(...)" native di <form>, bukan onclick="confirmDelete(...)"
+                    // via SweetAlert -- lihat catatan yang sama di InventoryBarangController.
+                    $onsubmit = 'return confirm(\'Hapus transaksi ' . e($row->kd_trkasir) . '? Data yang dihapus tidak dapat dikembalikan.\')';
+                    $html .= '<form action="' . route('inventory.penjualansebelum.destroy', $row->id_trkasir) . '" method="POST" onsubmit="' . $onsubmit . '">
                         ' . csrf_field() . method_field('DELETE') . '
-                        <button type="button" onclick="confirmDelete(\'delete-penjualansebelum-' . $row->id_trkasir . '\', \'transaksi ' . e($row->kd_trkasir) . '\')" class="btn btn-danger btn-sm w-100">Hapus</button>
+                        <button type="submit" class="btn btn-danger btn-sm w-100">Hapus</button>
                     </form>';
                 }
 
