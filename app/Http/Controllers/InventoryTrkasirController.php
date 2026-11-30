@@ -1029,13 +1029,6 @@ class InventoryTrkasirController extends Controller
 
         $qtyBundle = (float) $validated['qty_dtrkasir'];
 
-        // Validasi stok SEMUA komponen dulu sebelum memotong apa pun (all-or-nothing).
-        foreach ($components as $component) {
-            $butuh = $component->qty_barang * $qtyBundle;
-            $stokBarang = (float) (Product::where('id_barang', $component->id_barang)->value('stok_barang') ?? 0);
-            abort_if($stokBarang < $butuh, 422, "Stok tidak mencukupi untuk komponen bundle: {$component->nm_barang}.");
-        }
-
         Bundle::where('id_bundle', $bundle->id_bundle)->where('qty_bundle', '>=', $qtyBundle)->decrement('qty_bundle', $qtyBundle);
 
         foreach ($components as $component) {
@@ -2705,8 +2698,10 @@ class InventoryTrkasirController extends Controller
 
     private function kurangiStokAtauGagal(int $idBarang, float $qty): void
     {
-        $affected = DB::table('barang')->where('id_barang', $idBarang)->where('stok_barang', '>=', $qty)->decrement('stok_barang', $qty);
-        abort_if($affected === 0, 422, 'Stok barang tidak mencukupi.');
+        // Pada branch ini stok BOLEH minus/nol -- transaksi penjualan tetap boleh
+        // jalan walau stok tidak mencukupi (lihat permintaan: biarkan stok_barang
+        // menjadi negatif alih-alih menolak transaksi dengan 422).
+        DB::table('barang')->where('id_barang', $idBarang)->decrement('stok_barang', $qty);
     }
 
     /**
