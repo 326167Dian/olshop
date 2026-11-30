@@ -49,39 +49,55 @@
     </table>
 </div>
 
-<div class="row">
-    <div class="col-md-3">
-        <label>Diskon Faktur (%)</label>
-        <input type="number" class="form-control" id="diskon1" value="0" min="0" max="100">
-    </div>
-    <div class="col-md-3">
-        <label>Diskon Faktur (Nominal)</label>
-        <input type="text" class="form-control" id="diskon2" value="0">
-    </div>
-    <div class="col-md-3">
-        <label>Jenis Bayar</label>
-        <select class="form-control" id="id_carabayar">
-            @foreach ($carabayarList as $cb)
-                <option value="{{ $cb->id_carabayar }}">{{ $cb->nm_carabayar }}</option>
-            @endforeach
-        </select>
-    </div>
-    <div class="col-md-3">
-        <label>Sub Total</label>
-        <input type="text" class="form-control" id="subtotalDisplay" value="{{ number_format($subtotal, 0, ',', '.') }}" readonly>
-    </div>
-</div>
-<div class="row mt-2">
-    <div class="col-md-4">
-        <label>Total Akhir</label>
-        <input type="text" class="form-control fw-bold" id="totalAkhirDisplay" readonly>
-    </div>
-    <div class="col-md-4">
-        <label>Jumlah Bayar</label>
-        <input type="text" class="form-control" id="dp_bayar" value="0">
-    </div>
-    <div class="col-md-4">
-        <label>Kembalian</label>
-        <input type="text" class="form-control" id="kembalianDisplay" readonly>
+<div class="row justify-content-end">
+    <div class="col-lg-6">
+        <div class="row align-items-center mb-2">
+            <div class="col-5 text-end fw-bold">SUB TOTAL</div>
+            <div class="col-7">
+                <input type="text" class="form-control bg-dark text-white fw-bold text-end" id="totalAkhirDisplay" readonly>
+            </div>
+        </div>
+        <div class="row align-items-center mb-2">
+            <div class="col-5 text-end fw-bold">DISKON (% &amp; Nominal)</div>
+            <div class="col-7">
+                <div class="row g-1">
+                    <div class="col-4">
+                        <input type="number" class="form-control text-center" id="diskon1" value="0" min="0" max="100">
+                    </div>
+                    <div class="col-8">
+                        <input type="text" class="form-control text-end" id="diskon2" value="0">
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="row align-items-center mb-2">
+            <div class="col-5 text-end fw-bold">JUMLAH BAYAR</div>
+            <div class="col-7">
+                <div class="row g-1">
+                    <div class="col-8">
+                        <input type="text" class="form-control text-end" id="dp_bayar" value="0">
+                    </div>
+                    <div class="col-4 d-grid">
+                        <button type="button" class="btn btn-primary" id="btnEnterJumlahBayar">Enter</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="row align-items-center mb-2">
+            <div class="col-5 text-end fw-bold">JENIS BAYAR</div>
+            <div class="col-7">
+                <select class="form-control" id="id_carabayar">
+                    @foreach ($carabayarList as $cb)
+                        <option value="{{ $cb->id_carabayar }}">{{ $cb->nm_carabayar }}</option>
+                    @endforeach
+                </select>
+            </div>
+        </div>
+        <div class="row align-items-center mb-2">
+            <div class="col-5 text-end fw-bold">KEMBALIAN</div>
+            <div class="col-7">
+                <input type="text" class="form-control bg-dark text-white fw-bold text-end" id="kembalianDisplay" readonly>
+            </div>
+        </div>
     </div>
 </div>

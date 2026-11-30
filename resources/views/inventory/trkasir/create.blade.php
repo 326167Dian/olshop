@@ -268,6 +268,7 @@
     var itemPickerTable = null;
     var bundlePickerTable = null;
     var pelangganPickerTable = null;
+    var isPemilik = @json($admin->isPemilik());
 
     function idAdmin() { return document.getElementById('id_admin').value; }
     function kdTrkasir() { return document.getElementById('kd_trkasir').value; }
@@ -467,7 +468,7 @@
                         var div = document.createElement('div');
                         div.className = 'list-group-item list-group-item-action';
                         div.style.cursor = 'pointer';
-                        div.textContent = item.nm_barang + ' (Stok: ' + item.stok_barang + ' ' + item.sat_barang + ')';
+                        div.textContent = isPemilik ? (item.nm_barang + ' (Stok: ' + item.stok_barang + ' ' + item.sat_barang + ')') : item.nm_barang;
                         div.addEventListener('click', function() {
                             document.getElementById('nmbrg_dtrkasir').value = item.nm_barang;
                             document.getElementById('is_bundle').value = '0';
@@ -550,6 +551,11 @@
     }
 
     document.getElementById('tabeldata').addEventListener('click', function(e) {
+        if (e.target.id === 'btnEnterJumlahBayar') {
+            recalcTotal();
+            document.getElementById('dp_bayar').blur();
+            return;
+        }
         if (!e.target.classList.contains('btn-hapus-detail')) return;
         if (!confirm('Hapus item ini dari keranjang?')) return;
         var id = e.target.closest('tr').getAttribute('data-id');
