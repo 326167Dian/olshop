@@ -47,9 +47,10 @@ class InventoryKomisiController extends Controller
     {
         abort_unless(Auth::guard('admin')->user()->isPemilik(), 403, 'Hanya pemilik yang dapat mengatur komisi.');
 
+        // Pada branch ini pemetaan komisi dibuka tanpa syarat margin -- produk dengan
+        // margin 0% (atau berapa pun) tetap boleh diberi komisi penjualan, selama
+        // stoknya masih tersedia.
         $barang = Product::where('stok_barang', '>', 0)
-            ->where('hrgsat_barang', '>', 0)
-            ->whereRaw('(hrgjual_barang - hrgsat_barang) / hrgsat_barang > 0.5')
             ->orderBy('nm_barang')
             ->get();
 
