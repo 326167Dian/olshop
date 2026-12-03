@@ -158,8 +158,12 @@ class InventoryTrkasirController extends Controller
             // ke angka saat JOIN (error 1292 Truncated incorrect DECIMAL value) dan
             // membatalkan SELURUH UPDATE. Baris semacam itu dikecualikan di sini saja
             // (bukan dihapus).
+            //
+            // $join TIDAK diawali "FROM barang b": MySQL/MariaDB tidak punya sintaks
+            // "UPDATE t FROM t JOIN ..." (itu sintaks SQL Server) -- multi-table UPDATE
+            // di MySQL langsung "UPDATE t JOIN ... SET ...", tanpa FROM. "FROM barang b"
+            // ditambahkan terpisah HANYA di query SELECT di bawah.
             $join = "
-                FROM barang b
                 LEFT JOIN (
                     SELECT kd_barang, SUM(qty_dtrbmasuk) AS totalbeli
                     FROM trbmasuk_detail
@@ -178,6 +182,7 @@ class InventoryTrkasirController extends Controller
             $berubah = DB::select("
                 SELECT b.id_barang, b.kd_barang, b.nm_barang,
                        b.stok_barang AS stok_sebelum, {$stokBaru} AS stok_sesudah
+                FROM barang b
                 {$join}
                 WHERE b.stok_barang <> {$stokBaru}
             ");
