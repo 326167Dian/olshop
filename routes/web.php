@@ -820,6 +820,7 @@ Route::prefix('inventory')->middleware(['auth:admin', 'admin.active', 'transisi.
         Route::post('/', [InventoryTrkasirController::class, 'store'])->name('store');
         Route::post('/sinkronisasi-stok', [InventoryTrkasirController::class, 'sinkronisasiStok'])->name('sinkronisasi-stok');
         Route::get('/sinkronisasi-stok/riwayat', [InventoryTrkasirController::class, 'sinkronisasiStokRiwayat'])->name('sinkronisasi-stok.riwayat');
+        Route::get('/log-stok', [InventoryTrkasirController::class, 'logStokMovement'])->name('log-stok');
 
         // QRIS Otomatis (GDC Pay lewat hub mysifacenter.my.id) -- lihat HubQrisService.
         // Murni gerbang sebelum store() yang sudah ada; store() sendiri tidak diubah.
