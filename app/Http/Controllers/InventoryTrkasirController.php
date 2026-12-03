@@ -25,6 +25,7 @@ use App\Models\TrkasirRestore;
 use App\Models\WaktuKerja;
 use App\Services\HubQrisService;
 use App\Support\Pdf\RPdf;
+use App\Support\StokLogContext;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -213,12 +214,12 @@ class InventoryTrkasirController extends Controller
                 'waktu' => $waktu,
             ], $berubah));
 
-            DB::update("
+            StokLogContext::run('sinkronisasi_tombol', $kodeSinkron, fn () => DB::update("
                 UPDATE barang b
                 {$join}
                 SET b.stok_barang = {$stokBaru}
                 WHERE b.stok_barang <> {$stokBaru}
-            ");
+            "));
 
             return count($berubah);
         });
@@ -798,7 +799,7 @@ class InventoryTrkasirController extends Controller
                 // Barang keluar lagi dari rak -- sudah divalidasi cukup di atas, tapi tetap
                 // lewat UPDATE atomic bersyarat sebagai jaga-jaga race condition, sama
                 // seperti setiap pemotongan stok lain di controller ini.
-                $this->kurangiStokAtauGagal($item->id_barang, (float) $item->qty_dtrkasir);
+                $this->kurangiStokAtauGagal($item->id_barang, (float) $item->qty_dtrkasir, 'kasir_undo_restore', $item->kd_trkasir);
 
                 if ((float) ($item->komisi ?? 0) != 0) {
                     KomisiPegawai::create([
@@ -956,7 +957,7 @@ class InventoryTrkasirController extends Controller
         $hrgJual = (float) $validated['hrgjual_dtrkasir'];
         $noBatch = trim((string) ($validated['no_batch'] ?? ''));
 
-        $this->kurangiStokAtauGagal($validated['id_barang'], $qty);
+        $this->kurangiStokAtauGagal($validated['id_barang'], $qty, 'kasir_jual', $validated['kd_trkasir'] ?? null);
 
         $alokasi = $noBatch !== ''
             ? [$this->resolveManualBatch($validated['kd_barang'], $noBatch, $qty)]
@@ -1056,7 +1057,7 @@ class InventoryTrkasirController extends Controller
             $butuh = $component->qty_barang * $qtyBundle;
             $hrgDisc = $component->hrgjual_barang * (1 - ($disc / 100));
 
-            $this->kurangiStokAtauGagal($component->id_barang, $butuh);
+            $this->kurangiStokAtauGagal($component->id_barang, $butuh, 'kasir_jual_bundle', $validated['kd_trkasir'] ?? null);
 
             $barang = Product::find($component->id_barang);
             $modal = (float) ($barang->hrgsat_barang ?? 0);
@@ -1168,9 +1169,10 @@ class InventoryTrkasirController extends Controller
             $hrgttlLama = $detail->hrgttl_dtrkasir;
 
             if ($delta > 0) {
-                $this->kurangiStokAtauGagal($detail->id_barang, $delta);
+                $this->kurangiStokAtauGagal($detail->id_barang, $delta, 'kasir_ubah_qty', $detail->kd_trkasir);
             } elseif ($delta < 0) {
-                DB::table('barang')->where('id_barang', $detail->id_barang)->increment('stok_barang', abs($delta));
+                StokLogContext::run('kasir_ubah_qty', $detail->kd_trkasir, fn () => DB::table('barang')
+                    ->where('id_barang', $detail->id_barang)->increment('stok_barang', abs($delta)));
             }
 
             $hrgDisc = $detail->hrgjual_dtrkasir * (1 - ($detail->disc / 100));
@@ -1242,7 +1244,9 @@ class InventoryTrkasirController extends Controller
      */
     private function reverseDetailRow(TrkasirDetail $row, Admin $admin, ?Trkasir $trkasirUntukRestore = null): void
     {
-        DB::table('barang')->where('id_barang', $row->id_barang)->increment('stok_barang', $row->qty_dtrkasir);
+        $modul = $trkasirUntukRestore ? 'kasir_hapus_transaksi' : 'kasir_hapus_baris';
+        StokLogContext::run($modul, $row->kd_trkasir, fn () => DB::table('barang')
+            ->where('id_barang', $row->id_barang)->increment('stok_barang', $row->qty_dtrkasir));
 
         TrkasirDetailHist::create([
             'kd_trkasir' => $row->kd_trkasir,
@@ -2717,9 +2721,10 @@ class InventoryTrkasirController extends Controller
         return $kode;
     }
 
-    private function kurangiStokAtauGagal(int $idBarang, float $qty): void
+    private function kurangiStokAtauGagal(int $idBarang, float $qty, string $modul = 'kasir_jual', ?string $kdTransaksi = null): void
     {
-        $affected = DB::table('barang')->where('id_barang', $idBarang)->where('stok_barang', '>=', $qty)->decrement('stok_barang', $qty);
+        $affected = StokLogContext::run($modul, $kdTransaksi, fn () => DB::table('barang')
+            ->where('id_barang', $idBarang)->where('stok_barang', '>=', $qty)->decrement('stok_barang', $qty));
         abort_if($affected === 0, 422, 'Stok barang tidak mencukupi.');
     }
 
