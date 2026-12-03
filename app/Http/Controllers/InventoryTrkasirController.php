@@ -1285,7 +1285,22 @@ class InventoryTrkasirController extends Controller
      */
     private function reverseDetailRow(TrkasirDetail $row, Admin $admin, ?Trkasir $trkasirUntukRestore = null): void
     {
-        $modul = $trkasirUntukRestore ? 'kasir_hapus_transaksi' : 'kasir_hapus_baris';
+        // Dibedakan 2026-12-03 (permintaan user, investigasi insiden stok): detailDestroy()
+        // (dipanggil dengan $trkasirUntukRestore null) dipakai untuk DUA skenario yang
+        // konsekuensinya beda jauh -- hapus baris saat keranjang MASIH DRAFT (wajar, kasir
+        // mana pun boleh, pelanggan ubah qty/batal sebelum checkout) vs hapus baris dari
+        // transaksi yang SUDAH DIFINALISASI (guardTransaksiMasihDraft() membatasinya
+        // pemilik-only -- ini yang perlu diwaspadai, bukan alur jual normal). destroy()
+        // (whole transaksi, $trkasirUntukRestore terisi) SELALU transaksi yang sudah final
+        // (route-model-bound ke Trkasir yang sudah ada, pemilik-only juga) -- tidak perlu
+        // dibedakan lagi.
+        if ($trkasirUntukRestore) {
+            $modul = 'kasir_hapus_transaksi_final';
+        } else {
+            $sudahFinal = Trkasir::where('kd_trkasir', $row->kd_trkasir)->exists();
+            $modul = $sudahFinal ? 'kasir_hapus_baris_transaksi_final' : 'kasir_hapus_baris_draft';
+        }
+
         StokLogContext::run($modul, $row->kd_trkasir, fn () => DB::table('barang')
             ->where('id_barang', $row->id_barang)->increment('stok_barang', $row->qty_dtrkasir));
 
