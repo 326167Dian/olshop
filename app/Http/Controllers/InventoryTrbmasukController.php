@@ -15,6 +15,7 @@ use App\Models\Trbmasuk;
 use App\Models\TrbmasukDetail;
 use App\Models\TrbmasukDetailHist;
 use App\Services\JurnalPembayaranDistributorService;
+use App\Support\StokLogContext;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -161,7 +162,7 @@ class InventoryTrbmasukController extends Controller
     {
         DB::transaction(function () use ($trbmasuk) {
             foreach (TrbmasukDetail::where('kd_trbmasuk', $trbmasuk->kd_trbmasuk)->get() as $row) {
-                Product::where('id_barang', $row->id_barang)->decrement('stok_barang', $row->qty_dtrbmasuk);
+                StokLogContext::run('trbmasuk_biasa_hapus_transaksi', $row->kd_trbmasuk, fn () => Product::where('id_barang', $row->id_barang)->decrement('stok_barang', $row->qty_dtrbmasuk));
 
                 TrbmasukDetailHist::create($row->only([
                     'kd_trbmasuk', 'kd_orders', 'id_barang', 'kd_barang', 'nmbrg_dtrbmasuk', 'qty_dtrbmasuk',
@@ -280,11 +281,11 @@ class InventoryTrbmasukController extends Controller
                     'id_admin' => Auth::guard('admin')->id(),
                 ]);
 
-                Product::where('id_barang', $validated['id_barang'])->update([
+                StokLogContext::run('trbmasuk_biasa_masuk', $validated['kd_trbmasuk'], fn () => Product::where('id_barang', $validated['id_barang'])->update([
                     'stok_barang' => DB::raw('stok_barang + ' . (float) $validated['qty_dtrbmasuk']),
                     'sat_barang' => $validated['sat_dtrbmasuk'],
                     'hrgsat_barang' => $validated['hrgsat_dtrbmasuk'],
-                ]);
+                ]));
 
                 $batch = Batch::where('no_batch', $validated['no_batch'])
                     ->where('kd_transaksi', $validated['kd_trbmasuk'])
@@ -320,14 +321,14 @@ class InventoryTrbmasukController extends Controller
                     'id_admin' => Auth::guard('admin')->id(),
                 ]);
 
-                Product::where('id_barang', $validated['id_barang'])->update([
+                StokLogContext::run('trbmasuk_biasa_masuk', $validated['kd_trbmasuk'], fn () => Product::where('id_barang', $validated['id_barang'])->update([
                     'stok_barang' => DB::raw('stok_barang + ' . (float) $validated['qty_dtrbmasuk']),
                     'sat_barang' => $validated['sat_dtrbmasuk'],
                     'hrgsat_barang' => $validated['hrgsat_dtrbmasuk'],
                     'hrgjual_barang' => $validated['hrgjual_dtrbmasuk'],
                     'hrgjual_barang1' => $validated['hrgjual_dtrbmasuk_resep'],
                     'hrgjual_barang2' => $validated['hrgjual_dtrbmasuk_nakes'],
-                ]);
+                ]));
 
                 Batch::create([
                     'tgl_transaksi' => now(),
@@ -363,7 +364,7 @@ class InventoryTrbmasukController extends Controller
                 'id_admin' => Auth::guard('admin')->id(),
             ]);
 
-            Product::where('id_barang', $detail->id_barang)->update(['stok_barang' => DB::raw('stok_barang + (' . (float) $selisih . ')')]);
+            StokLogContext::run('trbmasuk_biasa_ubah_qty', $detail->kd_trbmasuk, fn () => Product::where('id_barang', $detail->id_barang)->update(['stok_barang' => DB::raw('stok_barang + (' . (float) $selisih . ')')]));
 
             if ($detail->no_batch) {
                 Batch::where('kd_transaksi', $detail->kd_trbmasuk)
@@ -383,7 +384,7 @@ class InventoryTrbmasukController extends Controller
     public function detailDestroy(TrbmasukDetail $detail)
     {
         DB::transaction(function () use ($detail) {
-            Product::where('id_barang', $detail->id_barang)->decrement('stok_barang', $detail->qty_dtrbmasuk);
+            StokLogContext::run('trbmasuk_biasa_hapus_baris', $detail->kd_trbmasuk, fn () => Product::where('id_barang', $detail->id_barang)->decrement('stok_barang', $detail->qty_dtrbmasuk));
 
             TrbmasukDetailHist::create($detail->only([
                 'kd_trbmasuk', 'kd_orders', 'id_barang', 'kd_barang', 'nmbrg_dtrbmasuk', 'qty_dtrbmasuk',
@@ -642,7 +643,7 @@ class InventoryTrbmasukController extends Controller
 
         if ($detail) {
             DB::transaction(function () use ($detail) {
-                Product::where('id_barang', $detail->id_barang)->decrement('stok_barang', $detail->qty_dtrbmasuk);
+                StokLogContext::run('trbmasuk_biasa_hapus_dari_pesanan', $detail->kd_trbmasuk, fn () => Product::where('id_barang', $detail->id_barang)->decrement('stok_barang', $detail->qty_dtrbmasuk));
 
                 SupplierOrderDetail::where('id_barang', $detail->id_barang)
                     ->where('kd_trbmasuk', $detail->kd_orders)
@@ -980,7 +981,7 @@ class InventoryTrbmasukController extends Controller
             'id_admin' => Auth::guard('admin')->id(),
         ]);
 
-        Product::where('id_barang', $odt->id_barang)->increment('stok_barang', $qtyDtrbmasuk);
+        StokLogContext::run('trbmasuk_biasa_migrasi_order', $validated['kd_trbmasuk'], fn () => Product::where('id_barang', $odt->id_barang)->increment('stok_barang', $qtyDtrbmasuk));
         Product::where('kd_barang', $odt->kd_barang)->update([
             'hrgsat_barang' => $konversi > 0 ? $hrgsat / $konversi : $hrgsat,
             'hrgsat_grosir' => $hrgsat,
@@ -1101,7 +1102,7 @@ class InventoryTrbmasukController extends Controller
 
         $selisihQty = $detail->qty_dtrbmasuk - $qtyLama;
         if ($selisihQty != 0) {
-            Product::where('id_barang', $detail->id_barang)->update(['stok_barang' => DB::raw('stok_barang + (' . (float) $selisihQty . ')')]);
+            StokLogContext::run('trbmasuk_biasa_ubah_field', $detail->kd_trbmasuk, fn () => Product::where('id_barang', $detail->id_barang)->update(['stok_barang' => DB::raw('stok_barang + (' . (float) $selisihQty . ')')]));
         }
     }
 
