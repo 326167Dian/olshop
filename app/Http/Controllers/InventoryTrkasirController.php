@@ -131,9 +131,8 @@ class InventoryTrkasirController extends Controller
      * trkasir.php legacy, dipakai kasir sebelum tutup shift untuk memperbaiki
      * "baris yatim" -- stok_barang yang driftnya dari total transaksi asli
      * karena sebab lain, mis. edit/hapus transaksi, race condition, dll).
-     * Hitung ulang stok_barang = SUM(qty_dtrbmasuk) - SUM(qty_dtrkasir) per
-     * kd_barang, lalu timpa HANYA baris yang nilainya beda -- sama persis
-     * dengan query legacy, cuma lewat Eloquent/DB::update() bukan PDO.
+     * Hitung ulang stok_barang dari ledger `batch` (SUM masuk - SUM keluar per
+     * kd_barang), lalu timpa HANYA baris yang nilainya beda.
      *
      * Ditambahkan 2026-11-24 (permintaan user, pasca insiden stok Panadol 500 mg
      * 10 Kaplet berubah ke 0 tanpa jejak di mana pun SEBELUM tombol ini pernah
@@ -145,6 +144,21 @@ class InventoryTrkasirController extends Controller
      * saja yang kena & nilai lama/barunya, bukan cuma angka ringkasan "N barang
      * diperbarui" yang sebelumnya tidak bisa ditelusuri lagi begitu halaman
      * di-refresh.
+     *
+     * Diubah 2026-12-03 (investigasi insiden CDR Effervescent 10 Tablet, stok
+     * 0 -> sempat disinkron jadi 1 padahal seharusnya 2): formula awal menghitung
+     * stok dari SUM(trbmasuk_detail) - SUM(trkasir_detail), TAPI 383 baris masuk
+     * & 696 baris keluar di ledger `batch` (383+696 baris, periode 2026-05-11 s/d
+     * 2026-08-27 -- masa transisi sebelum trbmasuk_detail/trkasir_detail dipakai
+     * konsisten) sama sekali tidak punya baris trbmasuk/trkasir pasangannya,
+     * sehingga formula itu "mengoreksi" 476 barang ke nilai yang TETAP SALAH,
+     * cuma beda cara salahnya. Ledger `batch` sendiri SELALU dijaga sinkron satu
+     * baris satu transaksi real (Batch::create() di detailStore/store/trbmasuk,
+     * dihapus presisi per baris di reverseDetailRow() saat hapus/undo) -- jadi
+     * SUM(batch) per kd_barang adalah sumber kebenaran yang lebih lengkap &
+     * lebih dekat ke definisi stok_barang yang sebenarnya dibanding
+     * trbmasuk_detail/trkasir_detail (yang cuma audit trail tambahan, bukan
+     * ledger operasional).
      */
     public function sinkronisasiStok()
     {
@@ -153,11 +167,11 @@ class InventoryTrkasirController extends Controller
 
         $affected = DB::transaction(function () use ($kodeSinkron, $idAdmin) {
             // WHERE kd_barang REGEXP "^[0-9]+$": barang.kd_barang bertipe bigint,
-            // tapi trbmasuk_detail/trkasir_detail.kd_barang bertipe varchar -- data
-            // lama yang kd_barang-nya kosong/bukan angka bikin MySQL gagal meng-cast
-            // ke angka saat JOIN (error 1292 Truncated incorrect DECIMAL value) dan
-            // membatalkan SELURUH UPDATE. Baris semacam itu dikecualikan di sini saja
-            // (bukan dihapus).
+            // tapi batch.kd_barang bertipe varchar -- data lama yang kd_barang-nya
+            // kosong/bukan angka bikin MySQL gagal meng-cast ke angka saat JOIN
+            // (error 1292 Truncated incorrect DECIMAL value) dan membatalkan
+            // SELURUH UPDATE. Baris semacam itu dikecualikan di sini saja (bukan
+            // dihapus).
             //
             // $join TIDAK diawali "FROM barang b": MySQL/MariaDB tidak punya sintaks
             // "UPDATE t FROM t JOIN ..." (itu sintaks SQL Server) -- multi-table UPDATE
@@ -165,19 +179,14 @@ class InventoryTrkasirController extends Controller
             // ditambahkan terpisah HANYA di query SELECT di bawah.
             $join = "
                 LEFT JOIN (
-                    SELECT kd_barang, SUM(qty_dtrbmasuk) AS totalbeli
-                    FROM trbmasuk_detail
+                    SELECT kd_barang,
+                           SUM(CASE WHEN status = 'masuk' THEN qty ELSE -qty END) AS netbatch
+                    FROM batch
                     WHERE kd_barang REGEXP '^[0-9]+$'
                     GROUP BY kd_barang
-                ) beli ON beli.kd_barang = b.kd_barang
-                LEFT JOIN (
-                    SELECT kd_barang, SUM(qty_dtrkasir) AS totaljual
-                    FROM trkasir_detail
-                    WHERE kd_barang REGEXP '^[0-9]+$'
-                    GROUP BY kd_barang
-                ) jual ON jual.kd_barang = b.kd_barang
+                ) bt ON bt.kd_barang = b.kd_barang
             ";
-            $stokBaru = '(COALESCE(beli.totalbeli, 0) - COALESCE(jual.totaljual, 0))';
+            $stokBaru = 'COALESCE(bt.netbatch, 0)';
 
             $berubah = DB::select("
                 SELECT b.id_barang, b.kd_barang, b.nm_barang,
