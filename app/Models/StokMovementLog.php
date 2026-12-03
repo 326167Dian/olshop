@@ -21,4 +21,8 @@ class StokMovementLog extends Model
         'id_admin',
         'waktu',
     ];
+
+    protected $casts = [
+        'waktu' => 'datetime',
+    ];
 }

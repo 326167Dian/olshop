@@ -17,6 +17,7 @@ use App\Models\Product;
 use App\Models\QrisPayment;
 use App\Models\Setheader;
 use App\Models\SinkronisasiStokLog;
+use App\Models\StokMovementLog;
 use App\Models\Trkasir;
 use App\Models\TrkasirDetail;
 use App\Models\TrkasirDetailHist;
@@ -246,6 +247,46 @@ class InventoryTrkasirController extends Controller
         return view('inventory.trkasir.sinkronisasi-riwayat', [
             'judul' => 'Inventory',
             'grouped' => $logs->groupBy('kode_sinkron'),
+            'adminNames' => Admin::pluck('nama_lengkap', 'id_admin'),
+        ]);
+    }
+
+    /**
+     * Log SEMUA perubahan `barang.stok_barang`, apa pun sumbernya -- dibaca dari
+     * `stok_movement_log`, tabel yang diisi trigger DB `trg_barang_stok_log`
+     * (lihat migration create_stok_movement_log_table & App\Support\StokLogContext).
+     * Beda dari sinkronisasiStokRiwayat() di atas (yang HANYA mencatat klik tombol
+     * SINKRONISASI): halaman ini mencakup SETIAP mutasi stok dari modul manapun
+     * (kasir, barang masuk, stok opname, sinkronisasi) DAN perubahan yang sama
+     * sekali tidak lewat aplikasi ini (lewat SQL langsung/phpMyAdmin) -- baris
+     * semacam itu otomatis berlabel modul_sumber='TANPA_SUMBER_LANGSUNG_DB'.
+     * Dibuat 2026-12-03 (investigasi insiden CDR Effervescent 10 Tablet & Panadol
+     * 500 mg 10 Kaplet), pemilik-only karena bisa menyingkap riwayat sensitif
+     * (dugaan perubahan manual di luar aplikasi oleh pihak yang pernah punya akses).
+     */
+    public function logStokMovement(Request $request)
+    {
+        $admin = Auth::guard('admin')->user();
+        abort_unless($admin->isPemilik(), 403);
+
+        $cari = trim((string) $request->query('cari', ''));
+        $modulSumber = trim((string) $request->query('modul_sumber', ''));
+
+        $query = StokMovementLog::query()
+            ->when($cari !== '', fn ($q) => $q->where(fn ($q2) => $q2
+                ->where('kd_barang', 'like', "%{$cari}%")
+                ->orWhere('nm_barang', 'like', "%{$cari}%")
+                ->orWhere('kd_transaksi', 'like', "%{$cari}%")))
+            ->when($modulSumber !== '', fn ($q) => $q->where('modul_sumber', $modulSumber))
+            ->orderByDesc('waktu')
+            ->orderByDesc('id');
+
+        return view('inventory.trkasir.log-stok-movement', [
+            'judul' => 'Inventory',
+            'logs' => $query->paginate(50)->withQueryString(),
+            'cari' => $cari,
+            'modulSumber' => $modulSumber,
+            'daftarModul' => StokMovementLog::query()->select('modul_sumber')->distinct()->orderBy('modul_sumber')->pluck('modul_sumber'),
             'adminNames' => Admin::pluck('nama_lengkap', 'id_admin'),
         ]);
     }
