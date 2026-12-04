@@ -144,6 +144,12 @@ class InventoryGajiDetailController extends Controller
             return back()->withInput()->withErrors(['bulan' => 'Karyawan ini sudah punya slip gaji untuk periode tersebut!']);
         }
 
+        if (substr($validated['tgl_awal'], 0, 7) !== $periodeBulan || substr($validated['tgl_akhir'], 0, 7) !== $periodeBulan) {
+            return back()->withInput()->withErrors([
+                'tgl_awal' => 'Tanggal Awal/Akhir harus berada di bulan '.$periodeBulan.' (periode yang dipilih di atas) -- kalau tidak, Komisi/Lembur/Potongan Telat otomatis akan terhitung dari bulan yang salah.',
+            ]);
+        }
+
         $komisi = $request->filled('komisi')
             ? (float) $validated['komisi']
             : $this->hitungKomisiOtomatis($gaji->id_admin, $gaji->admin->nama_lengkap, $validated['tgl_awal'], $validated['tgl_akhir']);
@@ -219,7 +225,7 @@ class InventoryGajiDetailController extends Controller
 
         $lemburOtomatis = !$request->filled('lembur');
         $lembur = $lemburOtomatis
-            ? $this->hitungLemburOtomatis($gajiDetail->gaji, $validated['tgl_awal'], $validated['tgl_akhir'])
+            ? $this->hitungLemburOtomatis($gajiDetail->gaji, $validated['tgl_awal'], $validated['tgl_akhir'], $gajiDetail->id_gaji_detail)
             : (float) $validated['lembur'];
 
         $potonganTelat = $request->filled('potongan_telat')
@@ -251,6 +257,7 @@ class InventoryGajiDetailController extends Controller
     {
         $this->gate();
 
+        $this->lepaskanLemburSlip($gajiDetail->id_gaji_detail);
         $gajiDetail->delete();
 
         return redirect()->route('inventory.gajidetail.index')->with('success', 'Slip gaji berhasil dihapus.');
@@ -474,20 +481,40 @@ class InventoryGajiDetailController extends Controller
      * per_shift (otomatis dari shift tambahan/ke-2+ di hari yang sama) = flat
      * 1x rate_lembur ("Tarif Lembur 1 Shift") per baris, TIDAK dikali jam kerja
      * aktualnya -- lihat InventoryKehadiranController::checkout().
+     *
+     * $idGajiDetailSaatIni (dipakai HANYA oleh update(), bukan store() karena
+     * slip baru belum punya id): baris yang SUDAH ditarik_ke_gaji=true tapi
+     * MILIK slip yang sedang diedit ini sendiri ikut dihitung lagi, supaya
+     * total tidak "ke-reset" ke 0/berkurang kalau slip ini diedit ulang
+     * (mis. field Lembur dikosongkan lagi) setelah sebagian barisnya sudah
+     * ditarik pada edit sebelumnya -- tanpa ini, recompute cuma menjumlah
+     * baris yang BELUM pernah ditarik sama sekali, sehingga baris yang sudah
+     * lebih dulu ditarik ke slip ini jadi hilang dari total (bug nyata yang
+     * membuat Lembur sebuah slip jadi 0 meski 4 baris lembur approved sudah
+     * tertaut ke slip itu -- lihat investigasi 2026-12-04).
      */
-    private function hitungLemburOtomatis(Gaji $gaji, string $tglAwal, string $tglAkhir): float
+    private function hitungLemburOtomatis(Gaji $gaji, string $tglAwal, string $tglAkhir, ?int $idGajiDetailSaatIni = null): float
     {
+        $sudahAtauBelumDitarik = function ($query) use ($idGajiDetailSaatIni) {
+            $query->where(function ($q) use ($idGajiDetailSaatIni) {
+                $q->where('ditarik_ke_gaji', false);
+                if ($idGajiDetailSaatIni) {
+                    $q->orWhere('id_gaji_detail', $idGajiDetailSaatIni);
+                }
+            });
+        };
+
         $totalJamPerJam = (float) Lembur::where('id_admin', $gaji->id_admin)
             ->where('tipe', 'per_jam')
             ->where('status_approval', 'disetujui')
-            ->where('ditarik_ke_gaji', false)
+            ->tap($sudahAtauBelumDitarik)
             ->whereBetween('tanggal', [$tglAwal, $tglAkhir])
             ->sum('jam_lembur');
 
         $jumlahShiftTambahan = Lembur::where('id_admin', $gaji->id_admin)
             ->where('tipe', 'per_shift')
             ->where('status_approval', 'disetujui')
-            ->where('ditarik_ke_gaji', false)
+            ->tap($sudahAtauBelumDitarik)
             ->whereBetween('tanggal', [$tglAwal, $tglAkhir])
             ->count();
 
@@ -501,6 +528,22 @@ class InventoryGajiDetailController extends Controller
             ->where('ditarik_ke_gaji', false)
             ->whereBetween('tanggal', [$tglAwal, $tglAkhir])
             ->update(['ditarik_ke_gaji' => true, 'id_gaji_detail' => $idGajiDetail]);
+    }
+
+    /**
+     * Lepaskan baris Lembur yang ditarik slip ini balik ke status "belum
+     * ditarik" sebelum slip-nya dihapus -- tanpa ini, baris lembur tadi
+     * jadi "zombie" (ditarik_ke_gaji tetap true tapi id_gaji_detail jadi
+     * NULL lewat nullOnDelete di FK), sehingga tidak akan pernah lagi
+     * ikut terhitung di slip manapun walau sebenarnya belum pernah
+     * benar-benar dibayarkan (insiden nyata 2026-12-04: hapus lalu buat
+     * ulang slip gaji membuat lembur bulan itu hilang permanen dari
+     * perhitungan otomatis).
+     */
+    private function lepaskanLemburSlip(int $idGajiDetail): void
+    {
+        Lembur::where('id_gaji_detail', $idGajiDetail)
+            ->update(['ditarik_ke_gaji' => false, 'id_gaji_detail' => null]);
     }
 
     /**
