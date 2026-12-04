@@ -968,6 +968,7 @@ Route::prefix('inventory')->middleware(['auth:admin', 'admin.active', 'transisi.
         Route::get('/', [InventoryLapkomisiController::class, 'index'])->name('index');
         Route::get('/tampil', [InventoryLapkomisiController::class, 'tampil'])->name('tampil');
         Route::get('/detail', [InventoryLapkomisiController::class, 'detail'])->name('detail');
+        Route::get('/detail/cetak', [InventoryLapkomisiController::class, 'detailCetak'])->name('detail.cetak');
     });
 
     Route::prefix('evaluasi')->name('evaluasi.')->group(function () {
