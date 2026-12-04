@@ -328,6 +328,34 @@ class InventoryGajiDetailController extends Controller
     }
 
     /**
+     * Cetak Rincian Kehadiran -- browser-print HTML (sama konvensi dengan cetak()
+     * Slip Gaji), supaya halaman Rincian Kehadiran bisa disimpan/dicetak sebagai
+     * PDF lewat dialog print browser, dipanggil dari tombol "Cetak" di halaman
+     * rincianKehadiran() biasa.
+     */
+    public function rincianKehadiranCetak(Request $request)
+    {
+        $this->gate();
+
+        $validated = $request->validate([
+            'id_admin' => ['required', 'integer', 'exists:admin,id_admin'],
+            'tgl_awal' => ['required', 'date'],
+            'tgl_akhir' => ['required', 'date'],
+        ]);
+
+        $admin = Admin::findOrFail($validated['id_admin']);
+        $rincian = $this->hitungRincianKehadiran($validated['id_admin'], $validated['tgl_awal'], $validated['tgl_akhir']);
+
+        return view('inventory.gajidetail.rincian-cetak', [
+            'admin' => $admin,
+            'tglAwal' => $validated['tgl_awal'],
+            'tglAkhir' => $validated['tgl_akhir'],
+            'rincian' => $rincian,
+            'setheader' => Setheader::first(),
+        ]);
+    }
+
+    /**
      * Jumlah Hari = jumlah tanggal (dalam rentang) yang punya minimal satu pasangan
      * checkin/checkout LENGKAP, ATAU dicakup cuti berstatus disetujui -- satu tanggal
      * dengan 2+ pasangan lengkap (multi-shift) tetap dihitung 1x (shift ke-2 dst
