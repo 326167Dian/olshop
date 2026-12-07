@@ -28,13 +28,17 @@ class InventoryNeracaController extends Controller
      * karena kolom tipe tidak ada di trkasir -- breakdown ini sengaja tidak lagi
      * menjumlah persis ke total Penjualan (selisih = diskon per baris).
      *
-     * - "Hutang" TETAP direplikasi sesuai inkonsistensi legacy asli (belum diminta
-     *   diseragamkan): layar = SUM(trbmasuk.ttl_trbmasuk) WHERE carabayar='KREDIT'
-     *   TANPA filter tanggal (seluruh histori); PDF = query yang sama DENGAN
-     *   filter tgl_trbmasuk BETWEEN periode.
-     * - "Piutang" (id_carabayar='3') dan "Total Asset Tidak Lancar"
-     *   (SUM(stok_barang*hrgsat_barang), seluruh tabel barang, tanpa filter tanggal)
-     *   konsisten sama di layar maupun PDF, tidak berubah.
+     * - "Hutang" dan "Piutang" DIUBAH dari perilaku legacy/port awal atas permintaan
+     *   apotekinafarma (2026-12-07): sebelumnya layar menghitung Hutang tanpa filter
+     *   tanggal sama sekali (seluruh histori, termasuk transaksi SETELAH tgl_akhir),
+     *   sementara PDF membatasi dengan whereBetween(tgl_awal, tgl_akhir) (sehingga
+     *   hutang/piutang yang timbul SEBELUM tgl_awal tapi masih belum lunas malah
+     *   tidak ikut terhitung). Keduanya salah untuk laporan neraca yang sifatnya
+     *   kumulatif "per tanggal akhir periode": sekarang Hutang & Piutang dihitung
+     *   dengan filter tgl <= tgl_akhir saja (tanpa batas bawah) -- konsisten di
+     *   layar maupun PDF.
+     * - "Total Asset Tidak Lancar" (SUM(stok_barang*hrgsat_barang), seluruh tabel
+     *   barang, tanpa filter tanggal) tidak berubah.
      */
     public function index(Request $request)
     {
@@ -85,6 +89,8 @@ class InventoryNeracaController extends Controller
      * Marketplace TETAP dari trkasir_detail.tipe (kolom per-baris, tidak ada di
      * tabel trkasir) sehingga breakdown tidak lagi otomatis menjumlah persis ke
      * total Penjualan -- itu murni selisih diskon per baris, bukan bug.
+     *
+     * Hutang & Piutang: lihat catatan kelas (2026-12-07) -- kumulatif tgl <= akhir.
      */
     private function hitungTampil(string $awal, string $akhir): array
     {
@@ -103,11 +109,12 @@ class InventoryNeracaController extends Controller
             ->sum('ttl_trbmasuk');
 
         $piutang = (float) Trkasir::where('id_carabayar', 3)
-            ->whereBetween('tgl_trkasir', [$awal, $akhir])
+            ->where('tgl_trkasir', '<=', $akhir)
             ->sum('ttl_trkasir');
 
-        // Sengaja tanpa filter tanggal, mengikuti mod_laporan/neraca.php act=tes.
-        $hutang = (float) Trbmasuk::where('carabayar', 'KREDIT')->sum('ttl_trbmasuk');
+        $hutang = (float) Trbmasuk::where('carabayar', 'KREDIT')
+            ->where('tgl_trbmasuk', '<=', $akhir)
+            ->sum('ttl_trbmasuk');
 
         $asetTidakLancar = (float) Product::query()->selectRaw('SUM(stok_barang * hrgsat_barang) as total')->value('total') ?? 0;
 
@@ -120,7 +127,7 @@ class InventoryNeracaController extends Controller
         );
     }
 
-    /** Versi PDF (tampil_neraca.php) -- lihat catatan kelas soal inkonsistensi vs layar. */
+    /** Versi PDF (tampil_neraca.php) -- Hutang & Piutang: lihat catatan kelas (2026-12-07). */
     private function hitungCetak(string $awal, string $akhir): array
     {
         $penjualan = (float) Trkasir::whereBetween('tgl_trkasir', [$awal, $akhir])->sum('ttl_trkasir');
@@ -130,11 +137,11 @@ class InventoryNeracaController extends Controller
             ->sum('ttl_trbmasuk');
 
         $piutang = (float) Trkasir::where('id_carabayar', 3)
-            ->whereBetween('tgl_trkasir', [$awal, $akhir])
+            ->where('tgl_trkasir', '<=', $akhir)
             ->sum('ttl_trkasir');
 
         $hutang = (float) Trbmasuk::where('carabayar', 'KREDIT')
-            ->whereBetween('tgl_trbmasuk', [$awal, $akhir])
+            ->where('tgl_trbmasuk', '<=', $akhir)
             ->sum('ttl_trbmasuk');
 
         $asetTidakLancar = (float) Product::query()->selectRaw('SUM(stok_barang * hrgsat_barang) as total')->value('total') ?? 0;
