@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Absensi;
 use App\Models\Admin;
+use App\Models\CompanySetting;
 use App\Models\Cuti;
 use App\Models\Gaji;
 use App\Models\GajiDetail;
@@ -484,21 +485,36 @@ class InventoryGajiDetailController extends Controller
         ];
     }
 
+    /**
+     * Gerbang Minimal Omzet (company_settings.omzet_minimal_komisi, lihat
+     * InventoryKomisiController::pengaturan()): Komisi Produk (SUM(trkasir_detail.komisi)
+     * milik petugas ybs) HANYA ikut dihitung kalau omzet (total trkasir.ttl_trkasir,
+     * petugas = nama_lengkap) pada periode yang sama >= Minimal Omzet. Di bawah itu,
+     * Komisi Produk dipaksa 0 untuk periode ini -- sebanyak apa pun akumulasinya.
+     * Komisi Global TIDAK digerbang ini (sengaja, permintaan apotekberlian 2026-12-08
+     * cuma menyebut Komisi Produk). Default omzet_minimal_komisi = 0 => gerbang
+     * nonaktif (semua lolos), jadi apotek yang belum mengatur nilai ini tidak
+     * terdampak.
+     */
     private function hitungKomisiOtomatis(int $idAdmin, string $namaLengkap, string $tglAwal, string $tglAkhir): float
     {
-        $komisiProduk = (float) TrkasirDetail::query()
-            ->join('trkasir', 'trkasir.kd_trkasir', '=', 'trkasir_detail.kd_trkasir')
-            ->where('trkasir_detail.idadmin', $idAdmin)
-            ->whereBetween('trkasir.tgl_trkasir', [$tglAwal, $tglAkhir])
-            ->sum('trkasir_detail.komisi');
-
-        $rateGlobal = (float) (KomisiGlobal::where('status', 'ON')->value('nilai') ?? 0) / 100;
-
         $totalPenjualan = (float) DB::table('trkasir')
             ->whereBetween('tgl_trkasir', [$tglAwal, $tglAkhir])
             ->where('petugas', $namaLengkap)
             ->sum('ttl_trkasir');
 
+        $omzetMinimal = (float) (CompanySetting::first()->omzet_minimal_komisi ?? 0);
+
+        $komisiProduk = 0.0;
+        if ($totalPenjualan >= $omzetMinimal) {
+            $komisiProduk = (float) TrkasirDetail::query()
+                ->join('trkasir', 'trkasir.kd_trkasir', '=', 'trkasir_detail.kd_trkasir')
+                ->where('trkasir_detail.idadmin', $idAdmin)
+                ->whereBetween('trkasir.tgl_trkasir', [$tglAwal, $tglAkhir])
+                ->sum('trkasir_detail.komisi');
+        }
+
+        $rateGlobal = (float) (KomisiGlobal::where('status', 'ON')->value('nilai') ?? 0) / 100;
         $komisiGlobal = round($totalPenjualan * $rateGlobal);
 
         return $komisiProduk + $komisiGlobal;

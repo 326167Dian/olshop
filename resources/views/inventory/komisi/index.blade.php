@@ -18,6 +18,7 @@
                         @method('DELETE')
                         <button type="submit" class="btn btn-sm btn-warning">Hapus Semua Komisi</button>
                     </form>
+                    <a class="btn btn-sm btn-secondary" href="{{ route('inventory.komisi.pengaturan') }}">Pengaturan</a>
                 </div>
             @endif
 
