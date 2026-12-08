@@ -12,11 +12,12 @@
 
             <p>
                 Komisi Produk (nilai komisi per item di tabel Komisi Pegawai) hanya akan tampil dan
-                ikut dijumlahkan secara otomatis ke Slip Gaji kalau total omzet (penjualan) petugas
-                pada periode slip tersebut sama dengan atau lebih besar dari nilai Minimal Omzet di
-                bawah ini. Kalau omzet petugas di bawah nilai ini, Komisi Produk tidak dihitung untuk
-                periode tersebut, walaupun nilainya banyak. Pengaturan ini tidak memengaruhi Komisi
-                Global.
+                ikut dijumlahkan secara otomatis ke Slip Gaji kalau total omzet (penjualan) SELURUH
+                APOTEK pada bulan/periode slip tersebut sama dengan atau lebih besar dari nilai
+                Minimal Omzet di bawah ini. Kalau omzet apotek di bawah nilai ini, Komisi Produk
+                SEMUA petugas tidak dihitung untuk periode tersebut, walaupun nilainya banyak.
+                Syarat ini berdasarkan omzet toko secara keseluruhan, bukan omzet masing-masing
+                petugas. Pengaturan ini tidak memengaruhi Komisi Global.
             </p>
 
             <form method="POST" action="{{ route('inventory.komisi.pengaturan-update') }}" class="row g-2 align-items-end">
