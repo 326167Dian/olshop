@@ -436,6 +436,8 @@ Route::prefix('inventory')->middleware(['auth:admin', 'admin.active', 'transisi.
         Route::get('/', [InventoryKomisiController::class, 'index'])->name('index');
         Route::get('/massal', [InventoryKomisiController::class, 'massal'])->name('massal');
         Route::post('/massal', [InventoryKomisiController::class, 'massalUpdate'])->name('massal-update');
+        Route::get('/pengaturan', [InventoryKomisiController::class, 'pengaturan'])->name('pengaturan');
+        Route::put('/pengaturan', [InventoryKomisiController::class, 'pengaturanUpdate'])->name('pengaturan-update');
         Route::get('/global', [InventoryKomisiController::class, 'global'])->name('global');
         Route::post('/global', [InventoryKomisiController::class, 'globalStore'])->name('global-store');
         Route::get('/history', [InventoryKomisiController::class, 'history'])->name('history');
