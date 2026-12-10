@@ -87,15 +87,10 @@
                         </div>
                         <div id="panelNamaBarang" class="list-group position-absolute w-100 shadow" style="z-index:1000; max-height:220px; overflow-y:auto; display:none;"></div>
                     </div>
-                    {{-- Stok Tersedia khusus pemilik -- petugas tidak boleh lihat sisa stok (permintaan apotek pondoksalam). --}}
-                    @if ($admin->isPemilik())
-                        <div class="form-group">
-                            <label>Stok Tersedia</label>
-                            <input type="text" class="form-control" id="stok_barang_display" disabled>
-                        </div>
-                    @else
-                        <input type="hidden" id="stok_barang_display">
-                    @endif
+                    <div class="form-group">
+                        <label>Stok Tersedia</label>
+                        <input type="text" class="form-control" id="stok_barang_display" disabled>
+                    </div>
                     <div class="form-group">
                         <label>Qty</label>
                         <input type="number" step="any" min="0.01" class="form-control" id="qty_dtrkasir">
