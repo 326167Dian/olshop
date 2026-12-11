@@ -264,8 +264,9 @@
                          tampil di desktop DAN HP -- satu-satunya jalan ke menu-menu tersebut. --}}
                     @if (Auth::check())
                         <div class="nx-account dropdown">
-                            <a href="#" class="nx-icon-btn dropdown-toggle" data-toggle="dropdown" role="button" aria-expanded="false" title="Akun saya">
-                                <i class="fa fa-user-o"></i>
+                            <a href="#" class="nx-account-toggle dropdown-toggle" data-toggle="dropdown" role="button" aria-expanded="false" title="Akun saya">
+                                <span class="nx-icon-btn"><i class="fa fa-user-o"></i></span>
+                                <span class="nx-hello-text">Hai,<b>{{ explode(' ', Auth::user()->name)[0] }}</b></span>
                             </a>
                             <ul class="dropdown-menu list-unstyled">
                                 <li class="nx-hello">Halo, <b>{{ explode(' ', Auth::user()->name)[0] }}</b></li>
