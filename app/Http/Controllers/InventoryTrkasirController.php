@@ -808,6 +808,7 @@ class InventoryTrkasirController extends Controller
                 'poin_awal' => $header->poin_awal ?? 0,
                 'tambahan_poin' => $header->tambahan_poin ?? 0,
                 'redeem_poin' => $header->redeem_poin ?? 0,
+                'follow_up' => $header->follow_up ?? 'belum',
             ]);
 
             foreach ($itemRestore as $item) {
@@ -1375,6 +1376,7 @@ class InventoryTrkasirController extends Controller
                 'poin_awal' => $trkasirUntukRestore->poin_awal,
                 'tambahan_poin' => $trkasirUntukRestore->tambahan_poin,
                 'redeem_poin' => $trkasirUntukRestore->redeem_poin,
+                'follow_up' => $trkasirUntukRestore->follow_up ?? 'belum',
             ]);
         }
 
